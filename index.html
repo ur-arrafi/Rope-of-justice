@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Rope is ready</title>
+    <style>
+        /* --- REVILO MINIMALIST CSS --- */
+        :root {
+            --neon-cyan: #00ffcc;
+            --neon-red: #ff3333;
+            --void-black: #050505;
+            --ui-font: 'Courier New', Courier, monospace;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--void-black);
+            font-family: var(--ui-font);
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+            touch-action: none; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 480px; 
+            background: url('bg.jpg') no-repeat center center;
+            background-size: cover;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+            overflow: hidden;
+        }
+
+        /* Fallback if bg.jpg is missing */
+        #gameContainer::before {
+            content: '';
+            position: absolute;
+            top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.4); 
+            z-index: 0;
+        }
+
+        canvas {
+            position: relative;
+            display: block;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* UI LAYERS */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        /* HUD */
+        #hud {
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-direction: row;
+            height: auto;
+            padding: 20px;
+            top: 0;
+        }
+        .hud-box {
+            background: rgba(0,0,0,0.6);
+            padding: 5px 10px;
+            border: 1px solid #444;
+            border-radius: 4px;
+            text-align: center;
+            min-width: 60px;
+            backdrop-filter: blur(2px);
+        }
+        .hud-label { font-size: 10px; color: #aaa; letter-spacing: 1px; margin-bottom: 2px; }
+        .hud-val { font-size: 20px; font-weight: bold; color: white; }
+        
+        #livesContainer { font-size: 20px; letter-spacing: 2px; text-shadow: 0 0 5px red; }
+
+        /* SCREENS */
+        .screen {
+            background: rgba(0, 0, 0, 0.92);
+            pointer-events: auto;
+            transition: opacity 0.3s;
+        }
+        .hidden { opacity: 0; pointer-events: none; }
+
+        h1 { color: white; font-size: 32px; text-transform: uppercase; letter-spacing: 2px; margin: 0 0 10px 0; text-align: center; }
+        p { color: #888; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin: 5px 0; text-align: center; }
+        
+        .highlight { color: var(--neon-red); font-weight: bold; }
+        .cyan { color: var(--neon-cyan); }
+        
+        .btn-start {
+            margin-top: 30px;
+            padding: 15px 30px;
+            border: 1px solid white;
+            color: white;
+            background: transparent;
+            font-family: var(--ui-font);
+            font-weight: bold;
+            cursor: pointer;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse { 0% { opacity: 0.8; } 50% { opacity: 1; text-shadow: 0 0 10px white; } 100% { opacity: 0.8; } }
+
+        /* VIDEO OVERLAY */
+        #videoLayer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 50;
+            background: black;
+            display: none;
+        }
+        video { width: 100%; height: 100%; object-fit: cover; }
+
+        /* FOOTER */
+        #footer {
+            position: absolute;
+            bottom: 10px;
+            width: 100%;
+            text-align: center;
+            z-index: 20;
+            font-size: 10px;
+            color: #bbb;
+            pointer-events: auto;
+            text-shadow: 0 0 2px black;
+        }
+        #footer a { color: var(--neon-cyan); text-decoration: none; margin: 0 5px; font-weight: bold; }
+
+        .big-score { font-size: 60px; color: var(--neon-red); font-weight: 900; margin: 10px 0; display: block; }
+
+        /* SOCIAL ICONS */
+        .social-icons {
+            margin-top: 30px;
+            display: flex;
+            gap: 20px;
+        }
+        .social-icon {
+            width: 30px;
+            height: 30px;
+            fill: #fff;
+            transition: fill 0.3s, transform 0.2s;
+        }
+        .social-icon:hover {
+            fill: var(--neon-cyan);
+            transform: scale(1.2);
+        }
+        
+        /* PAUSE OVERLAY */
+        #pauseOverlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 40;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gameContainer">
+        
+        <div id="videoLayer">
+            <video id="jumpscareVid" playsinline webkit-playsinline>
+                <source src="jumpscare.mp4" type="video/mp4">
+            </video>
+        </div>
+        
+        <div id="pauseOverlay">PAUSED</div>
+
+        <div id="hud" class="ui-layer">
+            <div class="hud-box">
+                <div class="hud-label">LIVES</div>
+                <div id="livesContainer">❤️❤️❤️</div>
+            </div>
+            <div class="hud-box">
+                <div class="hud-label">SCORE</div>
+                <div class="hud-val" id="scoreVal">0</div>
+            </div>
+        </div>
+
+        <div id="startScreen" class="screen ui-layer">
+            <h1>Control the Rope of justice</h1>
+            <p>Status: <span class="cyan">ONLINE</span></p>
+            <p>Don't Hang <span class="highlight">Pregnant Hasina</span></p>
+            <p>MISS = <span class="highlight">-0.25</span></p>
+            <p style="font-size: 10px; margin-top: 20px; color: #666;">(Tap Anywhere to Hook)</p>
+	    <p style="font-size: 10px; margin-top: 20px; color: #666;">(Drag to move the rope)</p>
+            <button class="btn-start">TAP TO START</button>
+        </div>
+
+        <div id="gameOverScreen" class="screen ui-layer hidden">
+            <h1 style="color: var(--neon-red);">YOU LOST</h1>
+            <div style="text-align: center; margin-top: 10px; color: white; font-size: 14px;">
+                YOU HANGED HASINA FOR<br>
+                <span class="big-score" id="finalScore">0</span><br>
+                TIMES
+            </div>
+            <button class="btn-start" id="btnReboot">Play Again</button>
+
+            <div class="social-icons">
+                <a href="https://www.facebook.com/ur.arrafi" target="_blank">
+                    <svg class="social-icon" viewBox="0 0 24 24">
+                        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                    </svg>
+                </a>
+                <a href="https://github.com/ur-arrafi" target="_blank">
+                    <svg class="social-icon" viewBox="0 0 24 24">
+                        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+
+        <div id="footer">
+            Dev: <a href="https://www.facebook.com/ur.arrafi" target="_blank">Ar Rafi</a> | 
+            <a href="https://github.com/ur-arrafi" target="_blank">GitHub</a>
+        </div>
+
+        <canvas id="canvas"></canvas>
+    </div>
+
+<script>
+/**
+ * ENGINE v2.4
+ * Feature: Auto-Pause on Tab Switch/Minimize
+ */
+
+const CONFIG = {
+    assets: {
+        fish: { w: 80, h: 70 },
+        boom: { w: 80, h: 80 },
+        rope: { w: 50, h: 40, offsetX: -2 }
+    },
+    audio: {
+        catchCount: 5, 
+        bgMusicCount: 1
+    },
+    physics: {
+        maxEntities: 12,
+        hookSpeed: 18,
+        rewindSpeed: 25,
+        baseSpeed: 3.5
+    },
+    gameplay: {
+        startLives: 3,
+        missPenalty: 0.25
+    }
+};
+
+// --- ASSET MANAGER ---
+const Assets = {
+    images: {},
+    audioPool: { catch: [] },
+    bgMusic: null,
+
+    load() {
+        this.images.fish = new Image(); this.images.fish.src = 'fish.svg';
+        this.images.boom = new Image(); this.images.boom.src = 'boom.svg';
+        this.images.rope = new Image(); this.images.rope.src = 'rope.svg';
+
+        for(let i=1; i<=CONFIG.audio.catchCount; i++) {
+            let a = new Audio(`Catch_sound/${i}.mp3`);
+            a.preload = 'auto';
+            this.audioPool.catch.push(a);
+        }
+        
+        this.bgMusic = new Audio(`Bg_music/1.mp3`);
+        this.bgMusic.loop = true;
+        this.bgMusic.volume = 0.4;
+        this.bgMusic.preload = 'auto';
+    }
+};
+
+Assets.load();
+
+// --- AUDIO CONTROLLER ---
+const AudioSys = {
+    poolIndex: 0,
+    
+    playCatch() {
+        if(Assets.bgMusic) Assets.bgMusic.volume = 0.1;
+        
+        const sound = Assets.audioPool.catch[this.poolIndex];
+        sound.currentTime = 0;
+        sound.volume = 0.8;
+        sound.play().catch(() => {});
+
+        this.poolIndex = (this.poolIndex + 1) % CONFIG.audio.catchCount;
+
+        setTimeout(() => {
+            if(Assets.bgMusic) Assets.bgMusic.volume = 0.4;
+        }, 800);
+    },
+
+    playClick() {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(800, ctx.currentTime);
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.05);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.05);
+    },
+
+    playMiss() {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(150, ctx.currentTime);
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.1);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.1);
+    },
+
+    startMusic() {
+        Assets.bgMusic.currentTime = 0;
+        Assets.bgMusic.play().catch(() => {});
+    },
+
+    stopMusic() {
+        Assets.bgMusic.pause();
+    },
+
+    // NEW: Resume without resetting (for Auto-Pause)
+    resumeMusic() {
+        if(Assets.bgMusic && Assets.bgMusic.paused) {
+            Assets.bgMusic.play().catch(() => {});
+        }
+    }
+};
+
+// --- ENTITY CLASS ---
+class Entity {
+    constructor(y) {
+        this.isBomb = Math.random() > 0.65; 
+        this.w = this.isBomb ? CONFIG.assets.boom.w : CONFIG.assets.fish.w;
+        this.h = this.isBomb ? CONFIG.assets.boom.h : CONFIG.assets.fish.h;
+        this.y = y;
+        this.dir = Math.random() > 0.5 ? 1 : -1;
+        this.x = this.dir === 1 ? -this.w : canvas.width + this.w;
+        
+        let speed = CONFIG.physics.baseSpeed * (Math.random() * 0.5 + 1);
+        if(this.isBomb) speed *= 1.3; 
+        this.vx = speed * this.dir;
+        
+        this.caught = false;
+        this.rotation = 0;
+        this.offset = Math.random() * 100; 
+    }
+
+    update(hook) {
+        if(this.caught) {
+            this.x = hook.x;
+            this.y = hook.y + 20;
+            return;
+        }
+
+        this.x += this.vx;
+        
+        if(this.isBomb) {
+            this.y += Math.sin((Game.frame + this.offset) * 0.05) * 1.5;
+            this.rotation += 0.05;
+        }
+
+        if(hook.state !== 'IDLE') {
+            let dx = hook.x - (this.x + this.w/2);
+            let dy = hook.y - (this.y + this.h/2);
+            let dist = Math.hypot(dx, dy);
+            
+            if(dist < 30) {
+                this.caught = true;
+                hook.triggerRetract();
+            }
+        }
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x + this.w/2, this.y + this.h/2);
+        
+        if(this.isBomb) {
+            ctx.rotate(this.rotation);
+            if(Assets.images.boom.complete) 
+                ctx.drawImage(Assets.images.boom, -this.w/2, -this.h/2, this.w, this.h);
+        } else {
+            if(this.dir === -1) ctx.scale(-1, 1);
+            if(Assets.images.fish.complete) 
+                ctx.drawImage(Assets.images.fish, -this.w/2, -this.h/2, this.w, this.h);
+        }
+        
+        ctx.restore();
+    }
+}
+
+// --- GAME ENGINE ---
+const Game = {
+    canvas: document.getElementById('canvas'),
+    ctx: document.getElementById('canvas').getContext('2d'),
+    width: 0,
+    height: 0,
+    frame: 0,
+    running: false,
+    wasRunning: false, // Tracks state for pausing
+    score: 0,
+    lives: 3,
+    
+    boat: { x: 0, y: 40, w: 50, h: 20 },
+    hook: { 
+        x: 0, y: 60, dy: 0, state: 'IDLE',
+        triggerRetract() { this.state = 'REELING'; this.dy = -CONFIG.physics.rewindSpeed; }
+    },
+    entities: [],
+
+    init() {
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        
+        this.canvas.addEventListener('mousemove', e => this.handleMove(e.clientX));
+        this.canvas.addEventListener('mousedown', () => this.handleTap());
+        
+        let tsX = 0, tsY = 0;
+        this.canvas.addEventListener('touchstart', e => {
+            if(e.target.closest('.social-icons')) return; 
+            e.preventDefault();
+            tsX = e.touches[0].clientX;
+            tsY = e.touches[0].clientY;
+            this.handleMove(tsX);
+        }, {passive: false});
+        
+        this.canvas.addEventListener('touchmove', e => {
+            e.preventDefault();
+            this.handleMove(e.touches[0].clientX);
+        }, {passive: false});
+
+        this.canvas.addEventListener('touchend', e => {
+            if(e.target.closest('.social-icons')) return;
+            let teX = e.changedTouches[0].clientX;
+            let teY = e.changedTouches[0].clientY;
+            if(Math.hypot(teX - tsX, teY - tsY) < 10) this.handleTap();
+        });
+
+        document.querySelector('.btn-start').onclick = () => this.start();
+        document.getElementById('btnReboot').onclick = () => this.start();
+
+        // --- AUTO PAUSE SYSTEM ---
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) {
+                // User left/minimized: FREEZE
+                this.wasRunning = this.running;
+                this.running = false;
+                AudioSys.stopMusic();
+                if (this.wasRunning) document.getElementById('pauseOverlay').style.display = 'flex';
+            } else {
+                // User returned
+                if (this.wasRunning) {
+                    this.running = true;
+                    AudioSys.resumeMusic();
+                    document.getElementById('pauseOverlay').style.display = 'none';
+                    this.loop();
+                }
+            }
+        });
+    },
+
+    resize() {
+        this.width = this.canvas.parentElement.clientWidth;
+        this.height = this.canvas.parentElement.clientHeight;
+        this.canvas.width = this.width;
+        this.canvas.height = this.height;
+    },
+
+    handleMove(clientX) {
+        if(!this.running) return;
+        const rect = this.canvas.getBoundingClientRect();
+        this.boat.x = clientX - rect.left - this.boat.w/2;
+        if(this.boat.x < 0) this.boat.x = 0;
+        if(this.boat.x > this.width - this.boat.w) this.boat.x = this.width - this.boat.w;
+        if(this.hook.state === 'IDLE') this.hook.x = this.boat.x + this.boat.w/2;
+    },
+
+    handleTap() {
+        if(!this.running) return;
+        
+        if(this.hook.state === 'IDLE') {
+            AudioSys.playClick();
+            this.hook.state = 'DROPPING';
+            this.hook.dy = CONFIG.physics.hookSpeed;
+        } else if(this.hook.state === 'DROPPING') {
+            AudioSys.playClick();
+            this.hook.triggerRetract();
+        }
+    },
+
+    start() {
+        document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+        document.getElementById('videoLayer').style.display = 'none';
+        document.getElementById('pauseOverlay').style.display = 'none';
+        
+        AudioSys.startMusic();
+        this.running = true;
+        this.wasRunning = true;
+        this.score = 0;
+        this.lives = CONFIG.gameplay.startLives;
+        this.updateHUD();
+        
+        this.entities = [];
+        this.boat.x = this.width/2 - 25;
+        this.hook.x = this.boat.x + 25;
+        this.hook.y = 60;
+        this.hook.state = 'IDLE';
+        
+        this.loop();
+    },
+
+    updateHUD() {
+        document.getElementById('scoreVal').innerText = this.score;
+        let hearts = "";
+        for(let i=0; i<this.lives; i++) hearts += "❤️";
+        document.getElementById('livesContainer').innerText = hearts;
+    },
+
+    triggerJumpscare() {
+        this.running = false; 
+        this.wasRunning = false; // Don't auto-resume during scary part
+        AudioSys.stopMusic();
+        
+        const vidLayer = document.getElementById('videoLayer');
+        const vid = document.getElementById('jumpscareVid');
+        
+        vidLayer.style.display = 'block';
+        vid.currentTime = 0;
+        vid.play().catch(() => console.log("Video Autoplay blocked"));
+
+        vid.onended = () => {
+            vidLayer.style.display = 'none';
+            
+            if (this.lives > 0) {
+                this.running = true;
+                this.wasRunning = true;
+                AudioSys.startMusic();
+                this.entities = this.entities.filter(e => !e.caught);
+                this.loop();
+            } else {
+                document.getElementById('finalScore').innerText = this.score;
+                document.getElementById('gameOverScreen').classList.remove('hidden');
+            }
+        };
+    },
+
+    loop() {
+        if(!this.running) return;
+        
+        this.ctx.clearRect(0, 0, this.width, this.height);
+        this.frame++;
+
+        if(this.frame % 40 === 0 && this.entities.length < CONFIG.physics.maxEntities) {
+            this.entities.push(new Entity(Math.random() * (this.height - 200) + 150));
+        }
+
+        if(this.hook.state === 'DROPPING') {
+            this.hook.y += this.hook.dy;
+            if(this.hook.y > this.height) this.hook.triggerRetract();
+        } else if(this.hook.state === 'REELING') {
+            this.hook.y += this.hook.dy;
+            if(this.hook.y <= 60) {
+                this.hook.y = 60;
+                this.hook.state = 'IDLE';
+                
+                let bombCaught = false;
+                let fishCaught = 0;
+                
+                this.entities.forEach(e => {
+                    if(e.caught) {
+                        if(e.isBomb) bombCaught = true;
+                        else fishCaught++;
+                    }
+                });
+
+                if(bombCaught) {
+                    this.lives--;
+                    this.updateHUD();
+                    this.triggerJumpscare();
+                    return;
+                }
+                
+                if(fishCaught > 0) {
+                    this.score += fishCaught;
+                    AudioSys.playCatch();
+                    document.getElementById('scoreVal').style.color = '#00ffcc';
+                    setTimeout(() => document.getElementById('scoreVal').style.color = 'white', 200);
+                } else {
+                    this.score -= CONFIG.gameplay.missPenalty;
+                    if(this.score < 0) this.score = 0;
+                    AudioSys.playMiss();
+                    document.getElementById('scoreVal').style.color = '#ff3333';
+                    setTimeout(() => document.getElementById('scoreVal').style.color = 'white', 200);
+                }
+                
+                this.updateHUD();
+                this.entities = this.entities.filter(e => !e.caught);
+            }
+        } else {
+            this.hook.x = this.boat.x + this.boat.w/2;
+        }
+
+        this.ctx.fillStyle = '#222';
+        this.ctx.fillRect(this.boat.x, this.boat.y, this.boat.w, this.boat.h);
+        this.ctx.fillStyle = '#00ffcc';
+        this.ctx.fillRect(this.boat.x, this.boat.y + 15, this.boat.w, 2);
+
+        this.ctx.beginPath();
+        this.ctx.moveTo(this.boat.x + this.boat.w/2, this.boat.y);
+        this.ctx.lineTo(this.hook.x, this.hook.y);
+        this.ctx.strokeStyle = '#888';
+        this.ctx.lineWidth = 2;
+        this.ctx.stroke();
+
+        this.ctx.drawImage(
+            Assets.images.rope, 
+            this.hook.x + CONFIG.assets.rope.offsetX - CONFIG.assets.rope.w/2, 
+            this.hook.y, 
+            CONFIG.assets.rope.w, 
+            CONFIG.assets.rope.h
+        );
+
+        for(let i = this.entities.length - 1; i >= 0; i--) {
+            let e = this.entities[i];
+            e.update(this.hook);
+            e.draw(this.ctx);
+            
+            if(!e.caught && (e.x < -100 || e.x > this.width + 100)) {
+                this.entities.splice(i, 1);
+            }
+        }
+
+        requestAnimationFrame(() => this.loop());
+    }
+};
+
+window.onload = () => Game.init();
+
+</script>
+</body>
+</html>
